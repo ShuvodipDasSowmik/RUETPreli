@@ -1,36 +1,22 @@
 const { Pool } = require('pg');
 const config = require('../config');
 
-if (!config.databaseUrl) {
-  throw new Error('DATABASE_URL is not set');
-}
+// The database is optional: it only persists the rule-compile cache.
+const pool = config.databaseUrl
+  ? new Pool({
+    connectionString: config.databaseUrl,
+    max: 5,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 5000,
+    keepAlive: true,
+  })
+  : null;
 
-const pool = new Pool({
-  connectionString: config.databaseUrl,
-  max: 10,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 10000,
-  keepAlive: true,
-});
+if (pool) pool.on('error', (err) => console.error('Unexpected Postgres pool error', err.message));
 
-pool.on('error', (err) => console.error('Unexpected Postgres pool error', err));
-
-const query = (text, params) => pool.query(text, params);
-
-// Runs `fn(client)` inside a transaction; commits on success, rolls back on error.
-const withTransaction = async (fn) => {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const result = await fn(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
-  } finally {
-    client.release();
-  }
+const query = (text, params) => {
+  if (!pool) return Promise.reject(new Error('DATABASE_URL is not set'));
+  return pool.query(text, params);
 };
 
-module.exports = { pool, query, withTransaction };
+module.exports = { pool, query };

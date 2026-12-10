@@ -1,21 +1,8 @@
-// Throw from any controller/model to send an HTTP error response.
+// Throw from a controller to send { "error": message } with the given status.
 class ApiError extends Error {
-  constructor(status, message, details) {
-    super(message);
+  constructor(status, code) {
+    super(code);
     this.status = status;
-    this.details = details;
-  }
-
-  static badRequest(message = 'Bad request', details) {
-    return new ApiError(400, message, details);
-  }
-
-  static notFound(message = 'Not found') {
-    return new ApiError(404, message);
-  }
-
-  static conflict(message = 'Conflict') {
-    return new ApiError(409, message);
   }
 }
 

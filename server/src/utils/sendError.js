@@ -1,8 +1,4 @@
-// Single place that shapes every error response. Adjust to match the spec's error format.
-const sendError = (res, status, message, details) => {
-  const body = { error: message };
-  if (details !== undefined) body.details = details;
-  return res.status(status).json(body);
-};
+// Error body format from the spec (§8.4): { "error": "<CODE>" }.
+const sendError = (res, status, code) => res.status(status).json({ error: code });
 
 module.exports = sendError;

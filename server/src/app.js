@@ -7,7 +7,6 @@ const app = express();
 
 app.disable('x-powered-by');
 app.set('etag', false);
-app.use(express.json({ limit: '1mb' }));
 
 app.use('/', routes);
 
