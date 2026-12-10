@@ -59,7 +59,9 @@ const collectFacts = (condition, into = []) => {
 
 /**
  * Runs the ruleset. Rules are already enabled-only and sorted by (priority, id).
- * Several matches combine to the most severe decision; reasons keep evaluation order.
+ * Several matches combine to the most severe decision (DECLINE > HOLD > APPROVE).
+ * reason_codes come only from matched rules whose decision is that winning decision,
+ * in evaluation order, without duplicates and without NONE (organisers' clarification).
  */
 const runRules = (ruleset, readFact) => {
   const matched = [];
@@ -83,6 +85,7 @@ const runRules = (ruleset, readFact) => {
     .reduce((worst, d) => (SEVERITY[d] > SEVERITY[worst] ? d : worst), 'APPROVE');
   const reasons = [];
   for (const rule of matched) {
+    if (rule.then.decision !== decision) continue;
     const reason = rule.then.reason;
     if (reason !== 'NONE' && !reasons.includes(reason)) reasons.push(reason);
   }

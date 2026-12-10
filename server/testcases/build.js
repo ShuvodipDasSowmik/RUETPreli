@@ -1,7 +1,7 @@
 // Builds the hard test nights in testcases/*.json (same format as Night_Watch_Night_0.json).
 // Every expected response below is worked out BY HAND from the spec, never by running our engine.
-// Where the spec is silent we follow PLAN.md §6 (several matches → most severe decision, reasons
-// in evaluation order without NONE): those expectations are marked "ASSUMPTION".
+// Several matches → most severe decision; reasons only from matched rules with that decision, in
+// evaluation order without NONE (organisers' clarification). Other spec gaps are marked "ASSUMPTION".
 //   node testcases/build.js      (rewrites the h*.json files)
 const fs = require('fs');
 const path = require('path');
@@ -118,9 +118,10 @@ const transfer = (n, seq, minutes, c, account, amount, payee, extra = {}) => n.e
   n.add(n.ev(11, 'ANALYST_VERDICT', 10, { ref_seq: 7, verdict: 'FRAUD' }), ACK); // not a HOLD: nothing
   n.add(n.ev(12, 'REMITTANCE_IN', 11, { customer: customer(3), account_id: 'A-3', amount: 30000, source_country: 'MY' }),
     money('APPROVE', ['NONE'], [], 55000)); // 25000 + 30000
-  // Both rules match. ASSUMPTION: most severe (DECLINE), reasons in order. Freeze A-3.
+  // Both rules match. Most severe wins (DECLINE); reasons only from the DECLINE rule
+  // (organisers' clarification). Freeze A-3.
   n.add(transfer(n, 13, 12, 3, 'A-3', 45000, 'X-9'),
-    money('DECLINE', ['ACCOUNT_TAKEOVER', 'MULE_ACTIVITY'], ['R-BIG', 'R-NEWX'], 55000,
+    money('DECLINE', ['MULE_ACTIVITY'], ['R-BIG', 'R-NEWX'], 55000,
       { 'counterparty.is_new': true }, [{ type: 'FREEZE', account_id: 'A-3' }]));
   n.add(transfer(n, 14, 13, 3, 'A-3', 100, 'X-1', { counterparty: old('X-1') }),
     money('DECLINE', ['ACCOUNT_FROZEN'], [], 55000));
