@@ -1,11 +1,12 @@
 // System prompt for compiling one spoken rule into the rule language (Rule Language §1, §2).
 // Bump PROMPT_VERSION whenever this text changes: it is part of the compile-cache key.
 
-const PROMPT_VERSION = 'v1';
+const PROMPT_VERSION = 'v2';
 
-const SYSTEM_PROMPT = `You compile one fraud rule, written in English by a bank's risk desk, into an exact JSON rule.
-Output ONLY a JSON object of this shape:
+const SYSTEM_PROMPT = `You compile fraud rules, each written in English by a bank's risk desk, into exact JSON rules.
+Each compiled rule is a JSON object of this shape:
 {"when": <condition>, "then": {"decision": "APPROVE"|"HOLD"|"DECLINE", "reason": <reason>, "freeze": true|false}, "stop": true|false}
+Compile every text on its own; texts never refer to each other.
 
 <condition> is one of:
   {"fact": <keyword>, "op": <operator>, "value": <value>}
@@ -43,8 +44,10 @@ GROUPING
   Nested groups are said as "both ... and ...", "either ... or ...", "all of these: ...", "any one of these: ...", or a spoken list ("three things: ...").
   "on top of both of those" / "and either ... or ..." attaches the either-group as one more child of the surrounding all.
   Every part of the condition is said, and nothing else. Do not add conditions, do not drop any.
-  Add an event.type check only when the kind of event is stated as its own condition (e.g. "the event is a card payment" -> event.type eq "CARD_TXN").
-  When the kind of event just describes another fact in the same phrase ("it's a transfer to a payee they have never paid before"), compile only that fact.
+  Add an event.type check ONLY when the text states the event's kind as a separate condition of its own (e.g. "the event type is a bill payment", "this is a card payment").
+  When the kind of event only describes another fact ("it's a transfer to a payee they have never paid before", "the payment was made online",
+  "the cash-out was paid by 3 agents"), compile only that fact and add no event.type check.
+  Keep the grouping flat: conditions joined by "and" at the same level are one "all" list (do not nest an "all" inside an "all").
 
 KEYWORDS (fact names). Pick the single keyword whose meaning fits the words exactly, including the window length, which events count, and the key (same account / customer / card / device / payee).
 If the text talks about something that NO keyword below defines (for example a risk score, or a window/count the table does not have), use the fact name "undefined.<short_snake_case_description>" so it reads as missing. Never approximate with a different window.

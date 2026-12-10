@@ -1,6 +1,6 @@
 // Replays night files against a running service and diffs every graded field.
 // Usage: node scripts/replay.js [baseUrl] [night.json ...]
-//   defaults: http://localhost:3000, every file in test/nights/
+//   defaults: http://localhost:3000, every .json file in testcases/
 // File format = Night_Watch_Night_0.json. Deliveries of an "ooo" wave block are sent together,
 // in the wave's order, a few ms apart; session ids get a run suffix so reruns don't collide.
 const fs = require('fs');
@@ -8,7 +8,7 @@ const path = require('path');
 
 const args = process.argv.slice(2);
 const baseUrl = (args[0] && args[0].startsWith('http') ? args.shift() : 'http://localhost:3000').replace(/\/$/, '');
-const nightsDir = path.join(__dirname, '..', 'test', 'nights');
+const nightsDir = path.join(__dirname, '..', 'testcases');
 const files = args.length ? args : fs.readdirSync(nightsDir).filter((f) => f.endsWith('.json')).map((f) => path.join(nightsDir, f));
 const runId = Date.now().toString(36);
 

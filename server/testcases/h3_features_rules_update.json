@@ -1,0 +1,505 @@
+{
+  "night": "H-03",
+  "note": "History features across a mid-night RULES_UPDATE, disabled rule, Bangla contains_any, not/in, is_missing, priority tie by id, window edges.",
+  "waves": [],
+  "deliveries": [
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 1,
+        "type": "SESSION_START",
+        "ts": "2026-12-10T22:00:00+06:00",
+        "received_at": "2026-12-10T22:00:03+06:00",
+        "config": {
+          "night_start": "2026-12-10T22:00:00+06:00",
+          "night_end": "2026-12-11T04:00:00+06:00",
+          "hold_capacity_per_hour": 5,
+          "gap_timeout_ms": 1500,
+          "accounts": [
+            {
+              "account_id": "A-1",
+              "customer_id": "C-1",
+              "balance": 100000
+            },
+            {
+              "account_id": "A-2",
+              "customer_id": "C-2",
+              "balance": 50000
+            }
+          ],
+          "rules": {
+            "version": "H3-R1",
+            "default": {
+              "decision": "APPROVE",
+              "reason": "NONE"
+            },
+            "rules": [
+              {
+                "id": "R-OFF",
+                "priority": 1,
+                "enabled": false,
+                "text": "Decline it as an account takeover if the amount is at least 1, and don't check any further rules."
+              },
+              {
+                "id": "R-MEMO",
+                "priority": 5,
+                "enabled": true,
+                "text": "If the memo contains any of these, ignoring case: \"LOTTERY\", \"লটারি\", hold it for the analysts as a social engineering scam, and keep checking the rest."
+              }
+            ]
+          }
+        }
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 2,
+        "type": "LOGIN",
+        "ts": "2026-12-10T22:00:00+06:00",
+        "received_at": "2026-12-10T22:00:03+06:00",
+        "customer": {
+          "id": "C-1",
+          "segment": "SALARIED",
+          "age_band": "26-35",
+          "account_age_days": 1200,
+          "last_active_days": 1,
+          "avg_monthly_out": 30000,
+          "home_geo": "Rajshahi"
+        },
+        "device_id": "D-1",
+        "geo": "Dhaka",
+        "success": false
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 3,
+        "type": "LOGIN",
+        "ts": "2026-12-10T22:05:00+06:00",
+        "received_at": "2026-12-10T22:05:03+06:00",
+        "customer": {
+          "id": "C-1",
+          "segment": "SALARIED",
+          "age_band": "26-35",
+          "account_age_days": 1200,
+          "last_active_days": 1,
+          "avg_monthly_out": 30000,
+          "home_geo": "Rajshahi"
+        },
+        "device_id": "D-2",
+        "geo": "Dhaka",
+        "success": false
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 4,
+        "type": "LOGIN",
+        "ts": "2026-12-10T22:10:00+06:00",
+        "received_at": "2026-12-10T22:10:03+06:00",
+        "customer": {
+          "id": "C-1",
+          "segment": "SALARIED",
+          "age_band": "26-35",
+          "account_age_days": 1200,
+          "last_active_days": 1,
+          "avg_monthly_out": 30000,
+          "home_geo": "Rajshahi"
+        },
+        "device_id": "D-2",
+        "geo": "Dhaka",
+        "success": true
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 5,
+        "type": "SIM_SWAP",
+        "ts": "2026-12-10T22:12:00+06:00",
+        "received_at": "2026-12-10T22:12:03+06:00",
+        "customer": {
+          "id": "C-1",
+          "segment": "SALARIED",
+          "age_band": "26-35",
+          "account_age_days": 1200,
+          "last_active_days": 1,
+          "avg_monthly_out": 30000,
+          "home_geo": "Rajshahi"
+        }
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 6,
+        "type": "BENEFICIARY_ADD",
+        "ts": "2026-12-10T22:15:00+06:00",
+        "received_at": "2026-12-10T22:15:03+06:00",
+        "customer": {
+          "id": "C-1",
+          "segment": "SALARIED",
+          "age_band": "26-35",
+          "account_age_days": 1200,
+          "last_active_days": 1,
+          "avg_monthly_out": 30000,
+          "home_geo": "Rajshahi"
+        },
+        "beneficiary": {
+          "account_id": "X-77",
+          "bank": "City Bank",
+          "name": "Rakib Traders"
+        }
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 7,
+        "type": "TRANSFER",
+        "ts": "2026-12-10T22:20:00+06:00",
+        "received_at": "2026-12-10T22:20:03+06:00",
+        "customer": {
+          "id": "C-1",
+          "segment": "SALARIED",
+          "age_band": "26-35",
+          "account_age_days": 1200,
+          "last_active_days": 1,
+          "avg_monthly_out": 30000,
+          "home_geo": "Rajshahi"
+        },
+        "account_id": "A-1",
+        "amount": 3000,
+        "rail": "NPSB",
+        "device_id": "D-1",
+        "geo": "Dhaka",
+        "counterparty": {
+          "account_id": "X-77",
+          "bank": "Eastern Bank",
+          "name": "Payee",
+          "first_seen": null
+        },
+        "memo": "Lottery prize - লটারি জিতেছেন"
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "HOLD",
+        "reason_codes": [
+          "SOCIAL_ENGINEERING_SCAM"
+        ],
+        "matched_rules": [
+          "R-MEMO"
+        ],
+        "actions": [],
+        "balance_after": 97000,
+        "facts": {}
+      }
+    },
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 8,
+        "type": "RULES_UPDATE",
+        "ts": "2026-12-10T22:25:00+06:00",
+        "received_at": "2026-12-10T22:25:03+06:00",
+        "rules": {
+          "version": "H3-R2",
+          "default": {
+            "decision": "APPROVE",
+            "reason": "NONE"
+          },
+          "rules": [
+            {
+              "id": "R-ATO",
+              "priority": 10,
+              "enabled": true,
+              "text": "Decline it as an account takeover and freeze the account when all of these hold: the customer's SIM was swapped 30 minutes ago or less, the customer has failed to log in 2 or more times in the 30 minutes before this event, and the payee was added as a beneficiary 20 minutes ago or less. Don't check any further rules."
+            },
+            {
+              "id": "R-MULE",
+              "priority": 20,
+              "enabled": true,
+              "text": "Hold it for the analysts as mule activity when either 2 or more different accounts sent transfers to this payee's account in the 60 minutes before this one, this one included, or the memo of this account's latest earlier transfer is missing or null. Keep checking the rest."
+            },
+            {
+              "id": "R-A0",
+              "priority": 20,
+              "enabled": true,
+              "text": "Approve it with no fraud reason when it is not the case that the hour on a Dhaka clock is one of these: 22, 23, and keep checking the rest."
+            }
+          ]
+        }
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 9,
+        "type": "TRANSFER",
+        "ts": "2026-12-10T22:30:00+06:00",
+        "received_at": "2026-12-10T22:30:03+06:00",
+        "customer": {
+          "id": "C-1",
+          "segment": "SALARIED",
+          "age_band": "26-35",
+          "account_age_days": 1200,
+          "last_active_days": 1,
+          "avg_monthly_out": 30000,
+          "home_geo": "Rajshahi"
+        },
+        "account_id": "A-1",
+        "amount": 5000,
+        "rail": "NPSB",
+        "device_id": "D-1",
+        "geo": "Dhaka",
+        "counterparty": {
+          "account_id": "X-77",
+          "bank": "Eastern Bank",
+          "name": "Payee",
+          "first_seen": null
+        }
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "DECLINE",
+        "reason_codes": [
+          "ACCOUNT_TAKEOVER"
+        ],
+        "matched_rules": [
+          "R-ATO"
+        ],
+        "actions": [
+          {
+            "type": "FREEZE",
+            "account_id": "A-1"
+          }
+        ],
+        "balance_after": 97000,
+        "facts": {
+          "f.mins_since_sim_swap": 18,
+          "f.failed_logins_30m": 2,
+          "counterparty.mins_since_beneficiary_add": 15,
+          "txn.hour": 22,
+          "f.senders_to_cp_60m": 1,
+          "f.last_memo": "Lottery prize - লটারি জিতেছেন"
+        }
+      }
+    },
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 10,
+        "type": "TRANSFER",
+        "ts": "2026-12-10T22:31:00+06:00",
+        "received_at": "2026-12-10T22:31:03+06:00",
+        "customer": {
+          "id": "C-2",
+          "segment": "SALARIED",
+          "age_band": "26-35",
+          "account_age_days": 1200,
+          "last_active_days": 1,
+          "avg_monthly_out": 30000,
+          "home_geo": "Rajshahi"
+        },
+        "account_id": "A-2",
+        "amount": 1000,
+        "rail": "NPSB",
+        "device_id": "D-2",
+        "geo": "Dhaka",
+        "counterparty": {
+          "account_id": "X-77",
+          "bank": "City Bank",
+          "name": "Rakib",
+          "first_seen": "2026-12-01"
+        }
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "HOLD",
+        "reason_codes": [
+          "MULE_ACTIVITY"
+        ],
+        "matched_rules": [
+          "R-MULE"
+        ],
+        "actions": [],
+        "balance_after": 49000,
+        "facts": {
+          "f.mins_since_sim_swap": null,
+          "f.failed_logins_30m": 0,
+          "counterparty.mins_since_beneficiary_add": null,
+          "txn.hour": 22,
+          "f.senders_to_cp_60m": 2,
+          "f.last_memo": null
+        }
+      }
+    },
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 11,
+        "type": "ANALYST_VERDICT",
+        "ts": "2026-12-10T23:35:00+06:00",
+        "received_at": "2026-12-10T23:35:03+06:00",
+        "ref_seq": 9,
+        "verdict": "FRAUD"
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    },
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 12,
+        "type": "TRANSFER",
+        "ts": "2026-12-11T00:05:00+06:00",
+        "received_at": "2026-12-11T00:05:03+06:00",
+        "customer": {
+          "id": "C-2",
+          "segment": "SALARIED",
+          "age_band": "26-35",
+          "account_age_days": 1200,
+          "last_active_days": 1,
+          "avg_monthly_out": 30000,
+          "home_geo": "Rajshahi"
+        },
+        "account_id": "A-2",
+        "amount": 2000,
+        "rail": "NPSB",
+        "device_id": "D-2",
+        "geo": "Dhaka",
+        "counterparty": {
+          "account_id": "X-77",
+          "bank": "City Bank",
+          "name": "Rakib",
+          "first_seen": "2026-12-01"
+        }
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "HOLD",
+        "reason_codes": [
+          "MULE_ACTIVITY"
+        ],
+        "matched_rules": [
+          "R-A0",
+          "R-MULE"
+        ],
+        "actions": [],
+        "balance_after": 47000,
+        "facts": {
+          "f.mins_since_sim_swap": null,
+          "f.failed_logins_30m": 0,
+          "counterparty.mins_since_beneficiary_add": null,
+          "txn.hour": 0,
+          "f.senders_to_cp_60m": 1,
+          "f.last_memo": null
+        }
+      }
+    },
+    {
+      "event": {
+        "session_id": "H3",
+        "seq": 13,
+        "type": "SESSION_END",
+        "ts": "2026-12-11T00:06:00+06:00",
+        "received_at": "2026-12-11T00:06:03+06:00"
+      },
+      "wave": "seq",
+      "status": 200,
+      "body": {
+        "decision": "ACK",
+        "reason_codes": [
+          "NONE"
+        ],
+        "matched_rules": [],
+        "actions": []
+      }
+    }
+  ]
+}

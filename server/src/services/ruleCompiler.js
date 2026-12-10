@@ -1,5 +1,7 @@
 // Turns a ruleset with spoken rules into a compiled ruleset (Rule Language §1, §1.8).
-// Each distinct text is compiled once by the LLM (Gemini, with a fallback model) and cached (memory + Neon), so the same
+// Each rule text gets its own LLM call (Gemini), all in parallel: batching several texts into one
+// call let rules bleed into each other. When a model is rate-limited or overloaded the next model
+// in config.geminiModels is tried. Results are cached by exact text (memory + Neon), so the same
 // text always compiles the same way.
 const crypto = require('crypto');
 const config = require('../config');
@@ -8,21 +10,16 @@ const { generateJson } = require('./compiler/gemini');
 const validateCompiled = require('./compiler/validateCompiled');
 const ruleCacheModel = require('../models/ruleCacheModel');
 
-const MAX_ATTEMPTS = 3;
-const MIN_ATTEMPT_MS = 1500;
+const MIN_ATTEMPT_MS = 1200;
+const RESERVE_FOR_RETRY_MS = 2000;
 
 const memoryCache = new Map(); // cacheKey -> compiled rule body
-const inFlight = new Map(); // cacheKey -> Promise (one LLM call per text, even when nights race)
+const inFlight = new Map(); // cacheKey -> Promise<compiled body | null> (shared by racing nights)
 
 const cacheKeyFor = (text) => crypto
   .createHash('sha256')
   .update(`${PROMPT_VERSION}|${text}`)
   .digest('hex');
-
-// Attempt 1 uses the main model; retries alternate with the fallback (overload, bad output).
-const modelForAttempt = (attempt) => (attempt % 2 === 1
-  ? config.geminiModel
-  : config.geminiFallbackModel);
 
 const extractJson = (text) => {
   const start = text.indexOf('{');
@@ -31,42 +28,56 @@ const extractJson = (text) => {
   return JSON.parse(text.slice(start, end + 1));
 };
 
-const askModel = async (text, deadline) => {
-  let lastError;
+/** Asks the models in turn until one returns a valid compiled rule. */
+const askModels = async (text, deadline) => {
+  const models = config.geminiModels;
+  let lastError = new Error('compile budget exhausted');
   let user = `Text: ${JSON.stringify(text)}\nOutput:`;
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+
+  for (let attempt = 0; attempt < models.length * 2; attempt += 1) {
+    const model = models[attempt % models.length];
     const timeLeft = deadline - Date.now();
     if (timeLeft < MIN_ATTEMPT_MS) break;
+    const timeoutMs = Math.min(timeLeft, Math.max(MIN_ATTEMPT_MS, timeLeft - RESERVE_FOR_RETRY_MS));
     try {
-      const model = modelForAttempt(attempt);
-      // Leave room for a retry unless this is the last chance.
-      const timeoutMs = attempt < MAX_ATTEMPTS ? Math.min(timeLeft, Math.max(MIN_ATTEMPT_MS, timeLeft - 2500)) : timeLeft;
       const answer = await generateJson({ model, system: SYSTEM_PROMPT, user, timeoutMs });
       return { compiled: validateCompiled(extractJson(answer)), model };
     } catch (err) {
       lastError = err;
-      user = `Text: ${JSON.stringify(text)}\nYour previous answer was unusable (${err.message}). Answer again with only the JSON object.\nOutput:`;
+      console.error(`compile via ${model} failed: ${String(err.message).split('\n')[0]}`);
+      if (!/^Gemini /.test(err.message) && err.name !== 'AbortError') {
+        // The model answered but the rule was unusable: say why, and let the next model try.
+        user = `Text: ${JSON.stringify(text)}\nA previous answer was unusable (${err.message}). Answer with only the JSON object.\nOutput:`;
+      }
     }
   }
-  throw lastError || new Error('compile budget exhausted');
+  throw lastError;
 };
 
-const compileText = (text, deadline) => {
+/** Compiles one text, once: cached, or shared with a compile already running. Null on failure. */
+const compileOne = (text, deadline) => {
   const key = cacheKeyFor(text);
   if (memoryCache.has(key)) return Promise.resolve(memoryCache.get(key));
   if (inFlight.has(key)) return inFlight.get(key);
 
-  const promise = askModel(text, deadline)
+  const promise = askModels(text, deadline)
     .then(({ compiled, model }) => {
       memoryCache.set(key, compiled);
       ruleCacheModel.save(key, text, compiled, model)
         .catch((err) => console.error('rule cache save failed:', err.message));
       return compiled;
     })
+    .catch((err) => {
+      console.error(`Could not compile rule text: ${String(err.message).split('\n')[0]}`);
+      return null;
+    })
     .finally(() => inFlight.delete(key));
   inFlight.set(key, promise);
   return promise;
 };
+
+/** Compiles many texts in parallel. Resolves to compiled bodies (or null) aligned with `texts`. */
+const compileTexts = (texts, deadline) => Promise.all(texts.map((text) => compileOne(text, deadline)));
 
 const byPriorityThenId = (a, b) => {
   if (a.priority !== b.priority) return a.priority - b.priority;
@@ -75,27 +86,21 @@ const byPriorityThenId = (a, b) => {
 };
 
 /**
- * Compiles every enabled rule in parallel. A rule that cannot be compiled is left out
+ * Compiles every enabled rule. A rule that cannot be compiled is left out
  * (we never answer 422: the expected answer to a ruleset is always ACK).
  */
 const compileRuleset = async (ruleset) => {
   const deadline = Date.now() + config.compileBudgetMs;
   const enabled = ruleset.rules.filter((rule) => rule && rule.enabled === true);
-
-  const compiled = await Promise.all(enabled.map(async (rule) => {
-    try {
-      const body = await compileText(String(rule.text), deadline);
-      return { id: rule.id, priority: rule.priority, ...body };
-    } catch (err) {
-      console.error(`Could not compile rule ${rule.id}: ${err.message}`);
-      return null;
-    }
-  }));
+  const bodies = await compileTexts(enabled.map((rule) => String(rule.text)), deadline);
 
   return {
     version: ruleset.version,
     default: ruleset.default,
-    rules: compiled.filter(Boolean).sort(byPriorityThenId),
+    rules: enabled
+      .map((rule, i) => (bodies[i] ? { id: rule.id, priority: rule.priority, ...bodies[i] } : null))
+      .filter(Boolean)
+      .sort(byPriorityThenId),
   };
 };
 
@@ -109,4 +114,6 @@ const warmCache = async () => {
 /** Stores a known compilation for a text (used by tests to run without the LLM). */
 const primeCache = (text, compiled) => memoryCache.set(cacheKeyFor(text), validateCompiled(compiled));
 
-module.exports = { compileRuleset, compileText, warmCache, primeCache };
+module.exports = {
+  compileRuleset, compileTexts, warmCache, primeCache,
+};

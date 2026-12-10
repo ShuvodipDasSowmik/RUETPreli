@@ -16,7 +16,11 @@ const normalizeCondition = (node, depth = 0) => {
   if ('all' in node || 'any' in node) {
     const key = 'all' in node ? 'all' : 'any';
     if (!Array.isArray(node[key])) throw new Error(`"${key}" must be an array`);
-    return { [key]: node[key].map((child) => normalizeCondition(child, depth + 1)) };
+    // all(a, all(b, c)) == all(a, b, c), and the same for any: flatten for a canonical form.
+    const children = node[key]
+      .map((child) => normalizeCondition(child, depth + 1))
+      .flatMap((child) => (Object.keys(child).length === 1 && Array.isArray(child[key]) ? child[key] : [child]));
+    return { [key]: children };
   }
   if ('not' in node) return { not: normalizeCondition(node.not, depth + 1) };
 
