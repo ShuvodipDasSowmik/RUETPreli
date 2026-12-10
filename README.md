@@ -26,7 +26,10 @@ features, the rule engine and validation) is deterministic code.
 7. [Setup](#setup)
 8. [Testing](#testing)
 9. [Deployment](#deployment)
-10. [Tech stack, AI tools used, credits](#tech-stack)
+10. [Tech stack](#tech-stack)
+11. [AI tools used](#ai-tools-used)
+12. [Credits](#credits)
+13. [Team](#team)
 
 ---
 
@@ -36,6 +39,12 @@ features, the rule engine and validation) is deterministic code.
 |---|---|---|
 | `GET` | `/health` | Returns `{"status":"ok"}` with HTTP 200. |
 | `POST` | `/decide` | One event in (JSON), one response out. Every event type uses this route. |
+
+Quick health check:
+
+```bash
+curl http://localhost:3000/health
+```
 
 A successful response is HTTP 200:
 
@@ -267,7 +276,7 @@ Requires Node.js 20 or later (developed on Node 24).
 cd server
 npm ci
 cp .env.example .env        # fill in GEMINI_API_KEY (and DATABASE_URL if you want the persistent cache)
-npm start                   # http://localhost:3000
+npm start                   # http://localhost:3000 (or `npm run dev` to auto-reload on file changes)
 ```
 
 | Variable | Required | Meaning |
@@ -287,8 +296,8 @@ The `rule_cache` table is created automatically at startup.
 ```bash
 cd server
 npm test                                        # 10 scenario tests of the engine (no LLM needed)
-npm start  # then, in another terminal:
-node scripts/replay.js                          # replays every testcases/*.json against localhost:3000
+npm start  # then, in another terminal (requires GEMINI_API_KEY on the server):
+npm run replay                                  # replays every testcases/*.json against localhost:3000
 node scripts/replay.js https://<deployed-url>   # the same against a deployment
 node scripts/compile-check.js                   # 18 tricky rule texts vs. hand-written answers (calls Gemini)
 ```
@@ -355,3 +364,9 @@ Hosted on **Render** as a Web Service:
 - [dotenv](https://github.com/motdotla/dotenv) (BSD-2-Clause)
 - The problem statement, rule language and the Night 0 sample night (`testcases/night0_official.json`)
   are by the organisers of Byte City, RUET CSE Fest 2K27.
+
+## Team
+
+- Shuvodip Das
+- Mohammed Alim Uddin
+- Shah Kaisarul Islam Estey
