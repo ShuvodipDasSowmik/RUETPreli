@@ -7,10 +7,11 @@ const config = {
   // Tried in order; the next one is used when a model is rate-limited, overloaded or fails.
   // Each model has its own quota, so rotating also spreads load.
   geminiModels: (process.env.GEMINI_MODELS
-    || 'gemini-2.5-flash,gemini-3.5-flash-lite,gemini-2.5-flash-lite,gemini-flash-latest')
+    || 'gemini-3.5-flash-lite,gemini-2.5-flash,gemini-2.5-flash-lite,gemini-flash-latest')
     .split(',').map((m) => m.trim()).filter(Boolean),
-  // Total time one ruleset compile may take, kept under the grader's 8 s request limit.
-  compileBudgetMs: Number(process.env.COMPILE_BUDGET_MS) || 6500,
+  // Total time one ruleset compile may take. The grader allows 8 s per request, and a RULES_UPDATE
+  // may first wait out a gap timeout (1.5 s) before it is processed, so keep a wide margin.
+  compileBudgetMs: Number(process.env.COMPILE_BUDGET_MS) || 5000,
 };
 
 module.exports = config;

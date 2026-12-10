@@ -52,7 +52,7 @@ npm start                 # http://localhost:3000
 |---|---|---|
 | `GEMINI_API_KEY` | yes | Google Gemini API key, used to compile rules |
 | `DATABASE_URL` | no | Postgres (Neon) URL for the persistent compile cache |
-| `GEMINI_MODELS` | no | comma-separated, tried in order on rate limits or failures; default `gemini-2.5-flash,gemini-3.5-flash-lite,gemini-2.5-flash-lite,gemini-flash-latest` |
+| `GEMINI_MODELS` | no | comma-separated, tried in order on rate limits or failures; default `gemini-3.5-flash-lite,gemini-2.5-flash,gemini-2.5-flash-lite,gemini-flash-latest` |
 | `PORT` | no | default `3000` |
 
 ### Tests
@@ -88,7 +88,7 @@ because nights are kept in memory.
 ## Tech stack
 
 - Node.js 24, Express 5
-- Google Gemini API (`gemini-2.5-flash`, rotating to other Gemini models on rate limits) for rule compilation
+- Google Gemini API (`gemini-3.5-flash-lite`, rotating to `gemini-2.5-flash` and other Gemini models on rate limits or failures) for rule compilation
 - Neon serverless Postgres (`pg`) for the compile cache
 - Render for hosting
 
