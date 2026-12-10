@@ -448,7 +448,6 @@
       "body": {
         "decision": "DECLINE",
         "reason_codes": [
-          "ACCOUNT_TAKEOVER",
           "MULE_ACTIVITY"
         ],
         "matched_rules": [

@@ -158,6 +158,7 @@ test('multiple matches, stop, freeze and frozen account', async () => {
   const declined = await post(n.transfer(3, 2, 60000));
   assert.equal(declined.body.decision, 'DECLINE');
   assert.deepEqual(declined.body.matched_rules, ['R-A', 'R-B', 'R-C']);
+  assert.deepEqual(declined.body.reason_codes, ['ACCOUNT_TAKEOVER']); // only the winning DECLINE's reason
   assert.deepEqual(declined.body.actions, [{ type: 'FREEZE', account_id: 'A-1' }]);
   assert.equal(declined.body.balance_after, 94000);
 
