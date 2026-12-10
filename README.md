@@ -10,8 +10,10 @@ updates. For every event the service returns the one correct response. It keeps 
 holds and freezes, and it puts out-of-order, duplicate and lost deliveries back in order. It also enforces
 the bank's fraud rules, which arrive as plain English and can be replaced in the middle of a night.
 
-An LLM translates each English rule into an exact rule language. Everything else (ordering, the ledger,
-features, the rule engine and validation) is deterministic code.
+An LLM translates each English rule into an exact rule language. If the LLM cannot compile a rule at
+all, a deterministic hand-written parser compiles it instead, so no rule is lost while the LLM is
+unavailable. Everything else (ordering, the ledger, features, the rule engine and validation) is
+deterministic code.
 
 ---
 
@@ -80,8 +82,9 @@ POST /decide
              ├─ ruleEngine     priority/id order, stop flag, strict operators, missing-fact rules
              ├─ facts          event fields, 8 built-in facts, ~45 history features (one table)
              └─ ruleCompiler   English rule → JSON rule (Gemini) → validated → cached
-                                                                     ├─ memory (always)
-                                                                     └─ Neon Postgres (optional)
+                 │                                                   ├─ memory (always)
+                 │                                                   └─ Neon Postgres (optional)
+                 └─ handParser   fallback when every Gemini attempt fails (deterministic, no LLM)
 ```
 
 - **State per night** lives in memory as one `Session` object per `session_id`: accounts, the live
@@ -136,6 +139,8 @@ our code.
 | [`server/src/services/compiler/gemini.js`](server/src/services/compiler/gemini.js) | Minimal REST client for Gemini `generateContent`: temperature 0, JSON output mode, per-call timeout. No SDK. |
 | [`server/src/services/compiler/validateCompiled.js`](server/src/services/compiler/validateCompiled.js) | Checks the LLM's answer before it is trusted: known operators only, the right value type per operator, decision and reason enums, freeze only on `DECLINE`, a depth limit. It also normalises the answer, for example by flattening nested `all`/`any` groups. |
 | [`server/src/services/ruleCompiler.js`](server/src/services/ruleCompiler.js) | Orchestration: cache lookup (memory, then Neon), sharing one in-flight call between nights that race on the same text, model rotation and retries within a time budget, and sorting rules by (priority, id). |
+| [`server/src/services/compiler/handFallback.js`](server/src/services/compiler/handFallback.js) | The fallback: compiles a rule with the hand-written parser when Gemini cannot, then runs it through the same `validateCompiled` checks. |
+| [`server/src/services/compiler/handParser/`](server/src/services/compiler/handParser/) | The hand-written English parser (recursive descent over the desk's wording conventions and the keyword table). No network, no LLM, same output schema. |
 | [`server/src/config/index.js`](server/src/config/index.js) | `geminiModels` (the rotation order) and `compileBudgetMs` (5000 ms). |
 
 ### Models
@@ -165,9 +170,14 @@ model translates them reliably. Time spent beyond the limit would only lose mark
   message fed back to the model.
 - **Time budget:** every attempt has a timeout, keeping about 2 s in reserve so that another model can
   still be tried.
-- **Never 422:** the expected answer to a valid ruleset is always `ACK` (Rule Language §1.8). If a rule
-  still cannot be compiled, it is left out and the ruleset is acknowledged. The night continues with the
-  other rules.
+- **Hand-written fallback:** if every Gemini attempt fails (no key, quota used up, outage, timeout or
+  only unusable answers), the rule is compiled by the hand-written parser instead of being dropped.
+  Fallback results are not cached, so the next ruleset with that text tries Gemini first again.
+  Gemini stays primary because it reads unfamiliar wordings better: on 10 rule texts outside the
+  desk's usual phrasing, Gemini compiled 10/10 correctly and the hand-written parser alone 2/10.
+- **Never 422:** the expected answer to a valid ruleset is always `ACK` (Rule Language §1.8). Only if
+  both Gemini and the fallback parser fail is a rule left out; the ruleset is still acknowledged and the
+  night continues with the other rules.
 - **Determinism:** temperature 0, plus the cache. Once a text is compiled, the same text always gives
   the same rule for the rest of the evaluation.
 - **Undefined concepts:** the prompt tells the model to name anything the keyword table doesn't define
@@ -229,7 +239,8 @@ switched off. The only thing lost is cache survival across a restart.
 | Decision | Reason |
 |---|---|
 | Night state in memory, single instance | Each night is short and isolated, and needs fast, atomic updates. Open HTTP responses and gap timers exist only inside the process anyway. Run exactly **one instance**: two would split a night's events between them. |
-| Never answer 422 | The expected answer to a valid ruleset is always `ACK`, so a 422 can only lose marks. A rule we cannot compile is dropped instead. |
+| Never answer 422 | The expected answer to a valid ruleset is always `ACK`, so a 422 can only lose marks. A rule neither Gemini nor the fallback parser can compile is dropped instead. |
+| Gemini first, hand-written parser as fallback | Gemini handles wordings nobody planned for; the hand-written parser keeps rules working when Gemini is unavailable. The parser is not used first because it cannot tell when it has misread an unusual sentence, so a wrong reading would never reach Gemini. |
 | A lost `seq` is given up after `gap_timeout_ms` | Every missing `seq` below the lowest waiting event is given up at once, and processing continues. A late copy then gets `409 STALE_SEQ`. |
 | Duplicates compare the payload without `received_at` | `received_at` is network delay, not part of the event. Keys are compared in canonical (sorted) order. |
 | Several matching rules without a stop | The final decision is the **most severe** (`DECLINE` > `HOLD` > `APPROVE`). `reason_codes` lists the matched rules' reasons in evaluation order, without duplicates and without `NONE`. The spec does not state this explicitly; this is our reading. |
@@ -256,7 +267,7 @@ server/
 │   │   ├── ruleEngine.js        condition evaluation, priority, stop, combining matches
 │   │   ├── facts.js             event fields, built-in facts, feature table
 │   │   ├── ruleCompiler.js      LLM compile, cache, model rotation
-│   │   └── compiler/            prompt, Gemini client, output validation
+│   │   └── compiler/            prompt, Gemini client, output validation, hand-parser fallback
 │   ├── models/                  Session (one night), sessionStore, ruleCacheModel (Postgres)
 │   ├── db/                      pg pool, schema.sql, migrate
 │   ├── middlewares/             notFound, errorHandler
@@ -281,7 +292,7 @@ npm start                   # http://localhost:3000 (or `npm run dev` to auto-re
 
 | Variable | Required | Meaning |
 |---|---|---|
-| `GEMINI_API_KEY` | **yes** | Google Gemini API key, used to compile rules. |
+| `GEMINI_API_KEY` | **yes** (recommended) | Google Gemini API key, used to compile rules. Without it every rule is compiled by the hand-written fallback parser. |
 | `DATABASE_URL` | no | Postgres connection string (Neon) for the persistent compile cache. Without it the cache lives in memory only. |
 | `GEMINI_MODELS` | no | Comma-separated model rotation. Default `gemini-3.5-flash-lite,gemini-2.5-flash,gemini-2.5-flash-lite,gemini-flash-latest`. |
 | `COMPILE_BUDGET_MS` | no | Time allowed to compile one ruleset. Default `5000`. |
@@ -295,7 +306,7 @@ The `rule_cache` table is created automatically at startup.
 
 ```bash
 cd server
-npm test                                        # 10 scenario tests of the engine (no LLM needed)
+npm test                                        # 10 scenario tests + 3 fallback tests (no LLM needed)
 npm start  # then, in another terminal (requires GEMINI_API_KEY on the server):
 npm run replay                                  # replays every testcases/*.json against localhost:3000
 node scripts/replay.js https://<deployed-url>   # the same against a deployment
@@ -320,7 +331,8 @@ The `h*` files are generated by [`testcases/build.js`](server/testcases/build.js
 were **worked out by hand from the specification**, never produced by our engine. Two expectations
 depend on our reading of "several matching rules" and are marked `ASSUMPTION` there.
 
-Current results: 105/105 deliveries correct and 10/10 scenario tests. On the 18 rule texts, the primary
+Current results: 105/105 deliveries correct and 13/13 tests. With `GEMINI_API_KEY` unset, so that every
+rule goes through the hand-written fallback, all six nights still pass (105/105). On the 18 rule texts, the primary
 model compiled 18/18 exactly on one run and 17/18 on another; the one difference adds a redundant
 `event.type` check that changes no decision or fact.
 
@@ -362,6 +374,8 @@ Hosted on **Render** as a Web Service:
 - [Express](https://expressjs.com/) (MIT)
 - [node-postgres `pg`](https://node-postgres.com/) (MIT)
 - [dotenv](https://github.com/motdotla/dotenv) (BSD-2-Clause)
+- The fallback parser in `server/src/services/compiler/handParser/` comes from our team's own
+  [byte-city-mission01](https://github.com/Estey144/byte-city-mission01) repository (Shah Kaisarul Islam Estey).
 - The problem statement, rule language and the Night 0 sample night (`testcases/night0_official.json`)
   are by the organisers of Byte City, RUET CSE Fest 2K27.
 
